@@ -1,0 +1,29 @@
+stages:
+    - deploy
+
+deploy_staging:
+    stage: deploy
+    only:
+        - main
+    before_script:
+        - "which ssh-agent || ( apt-get update -y && apt-get install openssh-client -y )"
+        - eval $(ssh-agent -s)
+        - echo "$SSH_PRIVATE_KEY" | tr -d '\r' | ssh-add -
+        - mkdir -p ~/.ssh
+        - chmod 700 ~/.ssh
+        - echo "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+        - chmod 644 ~/.ssh/known_hosts
+    script:
+        - ssh -t $SSH_USER@$SSH_HOST "
+          cd $DIR_PROJECT &&
+          git stash &&
+          git pull origin main &&
+          npm ci -f &&
+          npm run build &&
+          pm2 restart ecosystem.config.js
+          "
+
+    variables:
+        SSH_USER: "myreview"
+        SSH_HOST: "103.147.34.138"
+        DIR_PROJECT: "/opt/myreview/bin/client/cms-ui"
